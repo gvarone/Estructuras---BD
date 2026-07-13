@@ -26,14 +26,14 @@ typedef struct {
 } Cola;
 
 int menu();
-int generarCodigo(Cola cola);
 void inicializarCola(Cola *cola);
-void agregarTrabajo(Cola *cola, Usuario usuarios, int*);
+Usuario* buscarUsuario(Usuario usuarios[], int cantidad, int id);
+void agregarTrabajo(Cola *cola, Usuario usuarios[], int *cantidadUsuarios);
 void imprimirSiguiente(Cola *cola);
-void mostrarPendientes(Cola *cola);
-void buscarPorTrabajoID(Cola *cola, int);
-void mostrarPendientesPorUsuarioID(Cola *cola, int);
-void eliminarTrabajosPorUsuario(Cola *cola, int);
+void mostrarPendientes(Cola cola); 
+void buscarPorTrabajoID(Cola cola, int id);
+void mostrarPendientesPorUsuarioID(Cola cola, int id);
+void eliminarTrabajosPorUsuario(Cola *cola, int id);
 void vaciarCola(Cola *cola);
 
 
@@ -44,11 +44,20 @@ int main(){
     int cantidadUsuarios = 0;
     int op;
     int trabajoID;
-    do{
-        int op = menu();
-        switch (opcion) {
+    int usuarioID; 
+    
+    //Usuarios TEST
+    usuarios[0].id = 1; 
+    strcpy(usuarios[0].nombre, "Guido");
+    usuarios[1].id = 2; 
+    strcpy(usuarios[1].nombre, "Diego");
+    cantidadUsuarios = 2;
+
+    do {
+        op = menu(); 
+        switch (op) {
             case 1:
-                agregarTrabajo(&cola, usuarios[], &cantidadUsuarios);
+                agregarTrabajo(&cola, usuarios, &cantidadUsuarios);
                 break;
             case 2:
                 imprimirSiguiente(&cola);
@@ -82,14 +91,15 @@ int main(){
             default:
                 printf("Opcion invalida, intente nuevamente.\n");
         }
-    } while(opcion != 8);
+    } while(op != 8);
     return 0;
 }
 
-void inicializarCola(Cola *c, Usuario u) {
-    c.frente = NULL;
-    c.final = NULL;
-    c.contador = 0;
+// CORRECCIÓN: Ajustado para que coincida con el prototipo (eliminado Usuario u) y usando -> correctamente
+void inicializarCola(Cola *c) {
+    c->frente = NULL;
+    c->final = NULL;
+    c->contador = 0;
 }
 
 int menu() {
@@ -123,48 +133,145 @@ Usuario* buscarUsuario(Usuario usuarios[], int cantidad, int id) {
 
 void agregarTrabajo(Cola *c, Usuario usuarios[], int *cantidadUsuarios) {
     Trabajo *nuevo = (Trabajo *) malloc(sizeof(Trabajo));
-    int usuarioID
+    int uID; 
+    
     if (nuevo == NULL) {
         printf("Error: no hay memoria disponible.\n");
         return;
     }
-    static int contadorID = 1;
-    nuevo.id = contadorID;
-    contadorID++;
-    printf("Ingrese el nombre del documento: ");
-    scanf(" %49[^\n]", nuevo.documento);
-
-    printf("Ingrese la cantidad de paginas: ");
-    while (scanf("%d", &nuevo->paginas) != 1 || nuevo->paginas <= 0) {
-        printf("Cantidad invalida. Ingrese un numero mayor a 0: ");
-        while (getchar() != '\n'); // limpiar buffer
-    }
-    Usuario *usuario = buscarUsuario(usuarios);
+    
     printf("Ingrese el ID del usuario que envia el trabajo: ");
-    while (scanf("%d", &nuevo->usuarioID) != 1) {
+    while (scanf("%d", &uID) != 1) {
         printf("ID invalido. Ingrese un numero: ");
         while (getchar() != '\n');
     }
 
-    nuevo->siguiente = NULL;
+    Usuario *usuario = buscarUsuario(usuarios, *cantidadUsuarios, uID);
+    if (usuario == NULL) {
+        printf("Error: El usuario con ID %d no existe.\n", uID);
+        free(nuevo);
+        return;
+    }
+    
+    nuevo->usuarioID = uID;
 
-    if (cola->frente == NULL) {
-        cola->frente = nuevo;
-        cola->final = nuevo;
+    static int contadorID = 1;
+    nuevo->id = contadorID;
+    contadorID++;
+    
+    printf("Ingrese el nombre del documento: ");
+    scanf(" %49[^\n]", nuevo->documento); 
+
+    printf("Ingrese la cantidad de paginas: ");
+    while (scanf("%d", &nuevo->paginas) != 1 || nuevo->paginas <= 0) {
+        printf("Cantidad invalida. Ingrese un numero mayor a 0: ");
+        while (getchar() != '\n'); 
+    }
+    nuevo->siguiente = NULL;
+    if (c->frente == NULL) {
+        c->frente = nuevo;
+        c->final = nuevo;
     } else {
-        cola->final->siguiente = nuevo;
-        cola->final = nuevo;
+        c->final->siguiente = nuevo;
+        c->final = nuevo;
     }
 
-    cola->contador++;
-
+    c->contador++;
     printf("Trabajo agregado correctamente con ID %d.\n", nuevo->id);
 }
 
-/*
- int id;
-    char documento[MAX_NOMBRE];
-    int paginas;
-    struct Trabajo *siguiente;
-    int usuarioID;
-*/
+
+void imprimirSiguiente(Cola *c) {
+    if (c->frente == NULL) {
+        printf("No hay trabajos pendientes en la cola.\n");
+        return;
+    }
+    Trabajo *temp = c->frente;
+    printf("Imprimiendo: [ID: %d] %s (%d pags) - Usuario ID: %d\n", temp->id, temp->documento, temp->paginas, temp->usuarioID);
+    
+    c->frente = c->frente->siguiente;
+    if (c->frente == NULL) {
+        c->final = NULL;
+    }
+    free(temp);
+    c->contador--;
+}
+
+void mostrarPendientes(Cola c) {
+    if (c.frente == NULL) {
+        printf("La cola esta vacia.\n");
+        return;
+    }
+    Trabajo *actual = c.frente;
+    printf("\n--- Trabajos en Cola (%d en total) ---\n", c.contador);
+    while (actual != NULL) {
+        printf("ID: %d | Doc: %s | Pags: %d | Usuario ID: %d\n", actual->id, actual->documento, actual->paginas, actual->usuarioID);
+        actual = actual->siguiente;
+    }
+}
+
+void buscarPorTrabajoID(Cola c, int id) {
+    Trabajo *actual = c.frente;
+    while (actual != NULL) {
+        if (actual->id == id) {
+            printf("Trabajo encontrado: ID %d | %s | %d pags.\n", actual->id, actual->documento, actual->paginas);
+            return;
+        }
+        actual = actual->siguiente;
+    }
+    printf("No se encontro ningun trabajo con ID %d.\n", id);
+}
+
+void mostrarPendientesPorUsuarioID(Cola c, int id) {
+    Trabajo *actual = c.frente;
+    int encontrados = 0;
+    while (actual != NULL) {
+        if (actual->usuarioID == id) {
+            printf("ID: %d | Doc: %s | Pags: %d\n", actual->id, actual->documento, actual->paginas);
+            encontrados++;
+        }
+        actual = actual->siguiente;
+    }
+    if (encontrados == 0) printf("No hay trabajos pendientes para el usuario %d.\n", id);
+}
+
+void eliminarTrabajosPorUsuario(Cola *c, int id) {
+    Trabajo *actual = c->frente;
+    Trabajo *anterior = NULL;
+    int eliminados = 0;
+
+    while (actual != NULL) {
+        if (actual->usuarioID == id) {
+            Trabajo *eliminar = actual;
+            if (anterior == NULL) { 
+                c->frente = actual->siguiente;
+                actual = c->frente;
+            } else {
+                anterior->siguiente = actual->siguiente;
+                actual = anterior->siguiente;
+            }
+            if (eliminar == c->final) {
+                c->final = anterior;
+            }
+            free(eliminar);
+            c->contador--;
+            eliminados++;
+        } else {
+            anterior = actual;
+            actual = actual->siguiente;
+        }
+    }
+    printf("Se eliminaron %d trabajos del usuario %d.\n", eliminados, id);
+}
+
+void vaciarCola(Cola *c) {
+    Trabajo *actual = c->frente;
+    while (actual != NULL) {
+        Trabajo *siguiente = actual->siguiente;
+        free(actual);
+        actual = siguiente;
+    }
+    c->frente = NULL;
+    c->final = NULL;
+    c->contador = 0;
+}
